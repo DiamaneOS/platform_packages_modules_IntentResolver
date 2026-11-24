@@ -39,6 +39,26 @@ import org.junit.Test
 
 class CustomActionsInteractorTest {
 
+    // DiamaneOS: activity injection runs before its authenticated caller repository is initialized.
+    @Test
+    fun callerIdentityIsDeferredUntilActionRendering() = runKosmosTest {
+        var initialized = false
+        var reads = 0
+        actionIconCallerUid = dagger.Lazy {
+            check(initialized)
+            reads++
+            1234
+        }
+        val underTest = customActionsInteractor
+        assertThat(reads).isEqualTo(0)
+        initialized = true
+        chooserRequestRepository.customActions.value = listOf(
+            CustomActionModel("deferred", Icon.createWithBitmap(
+                Bitmap.createBitmap(1, 1, Bitmap.Config.ALPHA_8))) {})
+        assertThat(underTest.customActions.stateIn(backgroundScope).value).hasSize(1)
+        assertThat(reads).isEqualTo(1)
+    }
+
     @Test
     fun customActions_initialRepoValue() = runKosmosTest {
         val bitmap = Bitmap.createBitmap(100, 100, Bitmap.Config.ALPHA_8)

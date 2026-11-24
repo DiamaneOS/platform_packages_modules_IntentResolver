@@ -17,12 +17,16 @@
 package com.android.intentresolver.contentpreview.payloadtoggle.domain.interactor
 
 import android.app.Activity
+import android.content.Context
 import android.content.ContentResolver
 import android.content.pm.PackageManager
 import com.android.intentresolver.contentpreview.payloadtoggle.data.model.CustomActionModel
 import com.android.intentresolver.contentpreview.payloadtoggle.data.repository.ActivityResultRepository
 import com.android.intentresolver.contentpreview.payloadtoggle.domain.model.ActionModel
 import com.android.intentresolver.icon.toComposeIcon
+import com.android.intentresolver.domain.LaunchedFromUid
+import com.android.intentresolver.util.SuppliedIconAccess
+import dagger.hilt.android.qualifiers.ApplicationContext
 import com.android.intentresolver.inject.Background
 import com.android.intentresolver.logging.EventLog
 import javax.inject.Inject
@@ -41,6 +45,9 @@ constructor(
     private val eventLog: EventLog,
     private val packageManager: PackageManager,
     private val chooserRequestInteractor: ChooserRequestInteractor,
+    @ApplicationContext private val context: Context,
+    // DiamaneOS: read the authenticated sender only after the activity repository is initialized.
+    @LaunchedFromUid private val launchedFromUid: dagger.Lazy<Int>,
 ) {
     /** List of [ActionModel] that can be presented in Shareousel. */
     val customActions: Flow<List<ActionModel>>
@@ -50,7 +57,9 @@ constructor(
                     actions.map { action ->
                         ActionModel(
                             label = action.label,
-                            icon = action.icon.toComposeIcon(packageManager, contentResolver),
+                            // DiamaneOS: retain the authenticated launching principal for icon reads.
+                            icon = SuppliedIconAccess.checked(context, action.icon, launchedFromUid.get())
+                                ?.toComposeIcon(packageManager, contentResolver),
                             performAction = { index -> performAction(action, index) },
                         )
                     }

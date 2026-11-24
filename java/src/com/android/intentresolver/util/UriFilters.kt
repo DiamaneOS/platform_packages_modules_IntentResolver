@@ -69,7 +69,7 @@ fun hasValidIcon(icon: Icon) =
     with(icon) {
         when (type) {
             TYPE_URI,
-            TYPE_URI_ADAPTIVE_BITMAP -> !uri.contentScheme || uri.ownedByCurrentUser
+            TYPE_URI_ADAPTIVE_BITMAP -> uri.contentScheme && uri.ownedByCurrentUser
             else -> true
         }
     }

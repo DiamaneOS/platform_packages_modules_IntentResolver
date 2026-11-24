@@ -38,7 +38,8 @@ import com.android.intentresolver.chooser.DisplayResolveInfo
 import com.android.intentresolver.chooser.SelectableTargetInfo
 import com.android.intentresolver.inject.ActivityOwned
 import com.android.intentresolver.inject.TargetDataLoading
-import com.android.intentresolver.util.hasValidIcon
+import com.android.intentresolver.util.SuppliedIconAccess
+import com.android.intentresolver.domain.LaunchedFromUid
 import com.android.launcher3.icons.FastBitmapDrawable
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -74,6 +75,8 @@ constructor(
     @TargetDataLoading private val bgDispatcher: CoroutineDispatcher,
     @IconPlaceholder private val iconPlaceholderProvider: Provider<Drawable>,
     @Assisted private val isAudioCaptureDevice: Boolean,
+    // DiamaneOS: activity injection precedes initialization of the caller repository.
+    @LaunchedFromUid private val launchedFromUid: dagger.Lazy<Int> = dagger.Lazy { -1 },
 ) : TargetDataLoader {
     private val nextTaskId = AtomicInteger(0)
     @GuardedBy("self") private val activeTasks = SparseArray<AsyncTask<*, *, *>>()
@@ -162,7 +165,10 @@ constructor(
         lifecycle.coroutineScope.launch(Dispatchers.Main) {
             val iconDrawable =
                 withContext(bgDispatcher) {
-                    val icon = info.chooserTargetIcon?.takeIf { hasValidIcon(it) }
+                    // DiamaneOS: service targets use the service app, caller targets use the sender.
+                    val sourceUid = info.displayResolveInfo?.resolveInfo?.activityInfo
+                        ?.applicationInfo?.uid ?: launchedFromUid.get()
+                    val icon = SuppliedIconAccess.checked(userContext, info.chooserTargetIcon, sourceUid)
                     val iconDrawable =
                         getDirectTargetIconDrawable(userContext, icon, info.directShareShortcutInfo)
                     val appIcon =
