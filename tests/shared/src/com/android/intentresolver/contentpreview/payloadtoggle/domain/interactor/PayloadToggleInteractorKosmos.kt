@@ -16,6 +16,7 @@
 
 package com.android.intentresolver.contentpreview.payloadtoggle.domain.interactor
 
+import org.mockito.kotlin.mock
 import com.android.intentresolver.backgroundDispatcher
 import com.android.intentresolver.contentResolver
 import com.android.intentresolver.contentpreview.HeadlineGenerator
@@ -37,6 +38,7 @@ import com.android.intentresolver.packageManager
 import com.android.systemui.kosmos.Kosmos
 import com.android.systemui.kosmos.Kosmos.Fixture
 
+var Kosmos.actionIconCallerUid: dagger.Lazy<Int> by Fixture { dagger.Lazy { 1234 } }
 var Kosmos.focusedItemIndex: Int by Fixture { 0 }
 var Kosmos.pageSize: Int by Fixture { 16 }
 var Kosmos.maxLoadedPages: Int by Fixture { 3 }
@@ -64,6 +66,8 @@ val Kosmos.customActionsInteractor
             eventLog = eventLog,
             packageManager = packageManager,
             chooserRequestInteractor = chooserRequestInteractor,
+            context = mock(),
+            launchedFromUid = actionIconCallerUid,
         )
 
 val Kosmos.fetchPreviewsInteractor

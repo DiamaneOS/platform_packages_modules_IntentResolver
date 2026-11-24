@@ -76,6 +76,12 @@ class UriFiltersTest {
         assertFalse("uri userId references a different user", hasValidIcon(actionWithIcon(icon)))
     }
 
+    @Test
+    fun chooserAction_filesystemIconIsRefused() {
+        assertFalse(hasValidIcon(actionWithIcon(Icon.createWithContentUri("file:///data/private.png"))))
+        assertFalse(hasValidIcon(actionWithIcon(Icon.createWithContentUri("/data/private.png"))))
+    }
+
     private fun smallBitmap() = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888)
 
     private fun mockAction(): PendingIntent {

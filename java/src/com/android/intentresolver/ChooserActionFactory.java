@@ -29,6 +29,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.service.chooser.ChooserAction;
 import android.text.TextUtils;
@@ -368,7 +369,10 @@ public final class ChooserActionFactory implements ChooserContentPreviewUi.Actio
         if (action == null) {
             return null;
         }
-        Drawable icon = action.getIcon().loadDrawable(context);
+        // DiamaneOS: authorize the source as the launching principal before loading it.
+        final Icon checked = com.android.intentresolver.util.SuppliedIconAccess.forActivity(
+                context, action.getIcon());
+        Drawable icon = checked == null ? null : checked.loadDrawable(context);
         if (icon == null && TextUtils.isEmpty(action.getLabel())) {
             return null;
         }

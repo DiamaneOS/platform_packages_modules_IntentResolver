@@ -21,8 +21,6 @@ import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.drawable.Icon
-import java.io.File
-import java.io.FileInputStream
 
 sealed interface ComposeIcon
 
@@ -37,6 +35,7 @@ fun Icon.toComposeIcon(pm: PackageManager, resolver: ContentResolver): ComposeIc
         Icon.TYPE_BITMAP -> BitmapIcon(bitmap)
         Icon.TYPE_RESOURCE -> pm.resourcesForPackage(resPackage)?.let { ResourceIcon(resId, it) }
         Icon.TYPE_DATA ->
+            // DiamaneOS: undecodable bytes give no icon.
             BitmapFactory.decodeByteArray(dataBytes, dataOffset, dataLength)?.let { BitmapIcon(it) }
         Icon.TYPE_URI -> uriIcon(resolver)
         Icon.TYPE_ADAPTIVE_BITMAP -> AdaptiveIcon(BitmapIcon(bitmap))
@@ -50,6 +49,7 @@ fun Icon.toComposeIcon(resources: Resources?, resolver: ContentResolver): Compos
         Icon.TYPE_BITMAP -> BitmapIcon(bitmap)
         Icon.TYPE_RESOURCE -> resources?.let { ResourceIcon(resId, resources) }
         Icon.TYPE_DATA ->
+            // DiamaneOS: undecodable bytes give no icon.
             BitmapFactory.decodeByteArray(dataBytes, dataOffset, dataLength)?.let { BitmapIcon(it) }
         Icon.TYPE_URI -> uriIcon(resolver)
         Icon.TYPE_ADAPTIVE_BITMAP -> AdaptiveIcon(BitmapIcon(bitmap))
@@ -78,12 +78,12 @@ fun PackageManager.resourcesForPackage(pkgName: String): Resources? {
 private fun Icon.uriIcon(resolver: ContentResolver): BitmapIcon? {
     return runCatching {
             when (uri.scheme) {
-                ContentResolver.SCHEME_CONTENT,
-                ContentResolver.SCHEME_FILE -> resolver.openInputStream(uri)
-                else -> FileInputStream(File(uriString))
+                ContentResolver.SCHEME_CONTENT -> resolver.openInputStream(uri)
+                else -> null
             }
         }
         .getOrNull()
+        // DiamaneOS: the stream is closed, undecodable bytes give no icon.
         ?.use { inStream -> BitmapFactory.decodeStream(inStream) }
         ?.let { BitmapIcon(it) }
 }
