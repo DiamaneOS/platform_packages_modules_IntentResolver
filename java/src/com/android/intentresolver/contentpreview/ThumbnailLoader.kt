@@ -20,6 +20,10 @@ import android.content.ContentResolver
 import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Size
+import com.android.internal.diamaneos.cleancopies.CleanCopyGate
+import com.android.internal.diamaneos.cleancopies.VmThumbnails
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withTimeout
 import com.android.intentresolver.domain.UriCallerReadAccessValidator
 import com.android.intentresolver.util.withCancellationSignal
 import javax.inject.Inject
@@ -53,13 +57,34 @@ constructor(
     private val size = Size(thumbnailSize, thumbnailSize)
 
     override suspend fun loadThumbnail(uri: Uri): Bitmap {
-        assertAccess(uri)
-        return contentResolver.loadThumbnail(uri, size, /* signal= */ null)
+        return loadThumbnail(uri, size)
     }
 
     override suspend fun loadThumbnail(uri: Uri, size: Size): Bitmap {
         assertAccess(uri)
-        return withCancellationSignal { signal -> contentResolver.loadThumbnail(uri, size, signal) }
+        val mark = CleanCopyGate.decodeAnswersMark()
+        try {
+            return withCancellationSignal { signal -> contentResolver.loadThumbnail(uri, size, signal) }
+        } catch (first: VmThumbnails.LaterException) {
+            val notices = Channel<Unit>(Channel.CONFLATED)
+            val stop = CleanCopyGate.whenDecodeAnswers(mark) { notices.trySend(Unit) }
+            try {
+                return withTimeout(60_000) {
+                    var bitmap: Bitmap? = null
+                    while (bitmap == null) {
+                        notices.receive()
+                        assertAccess(uri)
+                        try {
+                            bitmap = withCancellationSignal { signal -> contentResolver.loadThumbnail(uri, size, signal) }
+                        } catch (_: VmThumbnails.LaterException) { }
+                    }
+                    bitmap
+                }
+            } finally {
+                stop.run()
+                notices.close()
+            }
+        }
     }
 
     private fun assertAccess(uri: Uri) {
